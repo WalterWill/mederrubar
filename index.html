@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Contador do Tiago</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(circle at top, #1e293b, #0f172a 70%);
+    color: #f1f5f9;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    text-align: center;
+    padding: 24px;
+  }
+  h1 {
+    max-width: 700px;
+    font-size: clamp(20px, 4vw, 32px);
+    line-height: 1.3;
+    margin-bottom: 8px;
+  }
+  .subtitle {
+    color: #94a3b8;
+    margin-bottom: 32px;
+    font-size: 14px;
+  }
+  .card {
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 20px;
+    padding: 28px 32px;
+    margin-bottom: 20px;
+    width: 100%;
+    max-width: 560px;
+    backdrop-filter: blur(6px);
+  }
+  .card h2 {
+    margin: 0 0 16px 0;
+    font-size: 14px;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: #94a3b8;
+  }
+  .timer {
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .unit {
+    min-width: 70px;
+  }
+  .unit .num {
+    font-size: clamp(28px, 6vw, 44px);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .unit .label {
+    font-size: 11px;
+    color: #94a3b8;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+  .atual .num { color: #4ade80; }
+  .recorde .num { color: #facc15; }
+  button {
+    margin-top: 8px;
+    background: #dc2626;
+    color: white;
+    border: none;
+    padding: 18px 32px;
+    border-radius: 14px;
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    cursor: pointer;
+    box-shadow: 0 6px 20px rgba(220,38,38,0.4);
+    transition: transform 0.1s ease, background 0.2s ease;
+  }
+  button:hover { background: #ef4444; }
+  button:active { transform: scale(0.96); }
+  .status {
+    margin-top: 14px;
+    font-size: 13px;
+    color: #64748b;
+    min-height: 18px;
+  }
+</style>
+</head>
+<body>
+
+  <h1>Há quanto tempo o Leonardo está sem querer derrubar o Tiago</h1>
+  <div class="subtitle">Monitorado 24 horas por dia</div>
+
+  <div class="card atual">
+    <h2>Tempo atual</h2>
+    <div class="timer" id="timerAtual">
+      <div class="unit"><div class="num">--</div><div class="label">dias</div></div>
+      <div class="unit"><div class="num">--</div><div class="label">horas</div></div>
+      <div class="unit"><div class="num">--</div><div class="label">min</div></div>
+      <div class="unit"><div class="num">--</div><div class="label">seg</div></div>
+    </div>
+  </div>
+
+  <div class="card recorde">
+    <h2>🏆 Recorde já observado</h2>
+    <div class="timer" id="timerRecorde">
+      <div class="unit"><div class="num">--</div><div class="label">dias</div></div>
+      <div class="unit"><div class="num">--</div><div class="label">horas</div></div>
+      <div class="unit"><div class="num">--</div><div class="label">min</div></div>
+      <div class="unit"><div class="num">--</div><div class="label">seg</div></div>
+    </div>
+  </div>
+
+  <button id="btnDerrubar">QUEREM ME DERRUBAR</button>
+  <div class="status" id="status">conectando...</div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getDatabase, ref, onValue, set, get } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+    // ======= COLE AQUI A CONFIGURAÇÃO DO SEU PROJETO FIREBASE =======
+    const firebaseConfig = {
+      apiKey: "AIzaSyAWxFi7Jmn9FWsnL6upjl0AyOhwnsjcSTI",
+      authDomain: "tiago-leonardo.firebaseapp.com",
+      databaseURL: "https://tiago-leonardo-default-rtdb.firebaseio.com",
+      projectId: "tiago-leonardo",
+      storageBucket: "tiago-leonardo.firebasestorage.app",
+      messagingSenderId: "820030728710",
+      appId: "1:820030728710:web:9fed4d0502079ea93ef187"
+    };
+    // ==================================================================
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+    const contadorRef = ref(db, "contador");
+
+    let lastReset = null;
+    let record = 0;
+
+    const statusEl = document.getElementById("status");
+
+    function formatar(ms) {
+      const totalSeg = Math.max(0, Math.floor(ms / 1000));
+      const dias = Math.floor(totalSeg / 86400);
+      const horas = Math.floor((totalSeg % 86400) / 3600);
+      const min = Math.floor((totalSeg % 3600) / 60);
+      const seg = totalSeg % 60;
+      return [dias, horas, min, seg];
+    }
+
+    function pintar(containerId, valores) {
+      const nums = document.querySelectorAll(`#${containerId} .num`);
+      valores.forEach((v, i) => nums[i].textContent = String(v).padStart(2, "0"));
+    }
+
+    function tick() {
+      if (lastReset === null) return;
+      const agora = Date.now();
+      pintar("timerAtual", formatar(agora - lastReset));
+      pintar("timerRecorde", formatar(Math.max(record, agora - lastReset)));
+    }
+
+    setInterval(tick, 1000);
+
+    // Inicializa o nó no banco se ainda não existir
+    get(contadorRef).then((snap) => {
+      if (!snap.exists()) {
+        set(contadorRef, { lastReset: Date.now(), record: 0 });
+      }
+    });
+
+    // Escuta mudanças em tempo real (funciona para todos que abrirem a página)
+    onValue(contadorRef, (snap) => {
+      const data = snap.val();
+      if (!data) return;
+      lastReset = data.lastReset;
+      record = data.record || 0;
+      statusEl.textContent = "sincronizado";
+      tick();
+    });
+
+    document.getElementById("btnDerrubar").addEventListener("click", () => {
+      const agora = Date.now();
+      const decorrido = lastReset ? agora - lastReset : 0;
+      const novoRecorde = Math.max(record, decorrido);
+      set(contadorRef, { lastReset: agora, record: novoRecorde });
+      statusEl.textContent = "derrubada registrada!";
+    });
+  </script>
+
+</body>
+</html>
