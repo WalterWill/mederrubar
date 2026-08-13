@@ -69,6 +69,21 @@
   }
   .atual .num { color: #4ade80; }
   .recorde .num { color: #facc15; }
+  .contagem {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+  }
+  .contagem .num {
+    font-size: clamp(28px, 6vw, 40px);
+    font-weight: 700;
+    color: #f87171;
+  }
+  .contagem .label {
+    font-size: 13px;
+    color: #94a3b8;
+  }
   button {
     margin-top: 8px;
     background: #dc2626;
@@ -118,6 +133,12 @@
     </div>
   </div>
 
+  <div class="card contagem">
+    <h2 style="width:100%">Total de derrubadas</h2>
+    <div class="num" id="totalCliques">--</div>
+    <div class="label">vezes</div>
+  </div>
+
   <button id="btnDerrubar">QUEREM ME DERRUBAR</button>
   <div class="status" id="status">conectando...</div>
 
@@ -143,8 +164,10 @@
 
     let lastReset = null;
     let record = 0;
+    let cliques = 0;
 
     const statusEl = document.getElementById("status");
+    const totalCliquesEl = document.getElementById("totalCliques");
 
     function formatar(ms) {
       const totalSeg = Math.max(0, Math.floor(ms / 1000));
@@ -172,7 +195,7 @@
     // Inicializa o nó no banco se ainda não existir
     get(contadorRef).then((snap) => {
       if (!snap.exists()) {
-        set(contadorRef, { lastReset: Date.now(), record: 0 });
+        set(contadorRef, { lastReset: Date.now(), record: 0, cliques: 0 });
       }
     });
 
@@ -182,6 +205,8 @@
       if (!data) return;
       lastReset = data.lastReset;
       record = data.record || 0;
+      cliques = data.cliques || 0;
+      totalCliquesEl.textContent = cliques;
       statusEl.textContent = "sincronizado";
       tick();
     });
@@ -190,7 +215,8 @@
       const agora = Date.now();
       const decorrido = lastReset ? agora - lastReset : 0;
       const novoRecorde = Math.max(record, decorrido);
-      set(contadorRef, { lastReset: agora, record: novoRecorde });
+      const novasCliques = cliques + 1;
+      set(contadorRef, { lastReset: agora, record: novoRecorde, cliques: novasCliques });
       statusEl.textContent = "derrubada registrada!";
     });
   </script>
